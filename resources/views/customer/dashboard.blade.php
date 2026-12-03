@@ -1002,7 +1002,7 @@
                 }catch (e) {
                                 throw new Error( ' O servidor Respondeu Com HTML em vez de JSON (verifica se estáas autenticado e se a rota/order/chechout existe).');
                          }
-                         
+
             if (!response.ok) {
                 throw new Error(data.message || 'Não foi possível concluir o pagamento.');
             }
