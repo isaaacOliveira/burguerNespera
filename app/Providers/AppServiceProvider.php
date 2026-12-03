@@ -31,9 +31,15 @@ class AppServiceProvider extends ServiceProvider
         Schema::defaultStringLength(191);
 
         // 2. Mantém a verificação de segurança para o Administrador (image_4.png)
+        
         Gate::define('is-admin', function ($user) {
             return $user->role === 'admin';
         });
+
+        Gate::define('is-customer', function ($user) {
+            return $user->role !== 'admin';
+          });
+   
     }
 }
 

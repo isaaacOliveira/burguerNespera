@@ -4,8 +4,9 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\BurgerController;
 use App\Http\Controllers\AdminController;
-use App\Http\Controllers\OrderController; // Adicionado o controlador de pedidos
-use App\Models\user;
+use App\Http\Controllers\OrderController;
+use App\Http\Controllers\ProfileController;
+use App\Models\User;
 
 /*
 |--------------------------------------------------------------------------
@@ -21,53 +22,47 @@ Auth::routes();
 
 // 3. Rotas Protegidas (Requer início de sessão)
 Route::middleware(['auth'])->group(function () {
-    
-    // --- ROTAS DO CLIENTE ---
-    // Dashboard do Cliente (Histórico de pedidos)
+
+    // --- ROTAS EXCLUSIVAS DO CLIENTE (Bloqueia Admin) ---
+    Route::middleware('can:is-customer')->group(function () {
+          
     Route::get('/dashboard', [OrderController::class, 'index'])->name('customer.dashboard');
-    
-    // Processar o pedido (Botão "Fazer Pedido")
-    Route::post('/order/{burger}', [OrderController::class, 'store'])->name('order.store');
-    
-    // Cancelar o pedido
-    Route::post('/order/{order}/cancel', [OrderController::class, 'cancel'])->name('order.cancel');
+     Route::post('/order/checkout', [OrderController::class, 'checkout'])->name('order.checkout');
+        Route::post('/order/{burger}', [OrderController::class, 'store'])->name('order.store');
+        Route::patch('/order/{order}/quantity', [OrderController::class, 'updateQuantity'])->name('order.updateQuantity');
+        Route::post('/order/{order}/cancel', [OrderController::class, 'cancel'])->name('order.cancel');
 
+        // Atualizar dados do perfil do cliente (Nome, E-mail e Telefone)
+        Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    });
 
-    // --- ROTAS DO ADMINISTRADOR ---
+    // --- ROTAS EXCLUSIVAS DO ADMINISTRADOR ---
+    Route::middleware('can:is-admin')->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
 
-    // --- NOVAS ROTAS DO ADMINISTRADOR ---
-    // Gestão de Clientes
-    Route::put('/admin/users/{user}', [AdminController::class, 'updateUser'])->name('admin.users.update');
-    Route::delete('/admin/users/{user}', [AdminController::class, 'destroyUser'])->name('admin.users.destroy');
+        Route::post('/burgers', [AdminController::class, 'store'])->name('burgers.store');
+        Route::delete('/burgers/{burger}', [AdminController::class, 'destroy'])->name('burgers.destroy');
 
-    // Gestão de Pedidos (Mudar estado)
-    Route::patch('/admin/orders/{order}/status', [AdminController::class, 'updateOrderStatus'])->name('admin.orders.status');
+        Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('users.update');
+        Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
 
-    Route::get('/admin/dashboard', [AdminController::class, 'dashboard'])
-        ->name('admin.dashboard')
-        ->middleware('can:is-admin'); 
+        Route::patch('/orders/{order}/status', [AdminController::class, 'updateOrderStatus'])->name('orders.status');
 
+        // Rotas de Endereços de Entrega (geram admin.addresses.store, update e destroy)
+        Route::post('/addresses', [AdminController::class, 'storeAddress'])->name('addresses.store');
+        Route::put('/addresses/{address}', [AdminController::class, 'updateAddress'])->name('addresses.update');
+        Route::delete('/addresses/{address}', [AdminController::class, 'destroyAddress'])->name('addresses.destroy');
+    });
 
-    Route::post('/admin/burgers', [AdminController::class, 'store'])->name('admin.burgers.store');
-    Route::delete('/admin/burgers/{burger}', [AdminController::class, 'destroy'])->name('admin.burgers.destroy');
+    // Rota auxiliar de promoção a admin (recomenda-se remover após uso em produção)
+    Route::get('/forcar-admin-secreto', function () {
+        $user = User::where('email', 'admin@burguernespera.com')->first();
 
+        if ($user) {
+            $user->update(['role' => 'admin']);
+            return 'Sucesso! O utilizador agora é Administrador.';
+        }
 
-
-// ADICIONAR A ROTaS SECRETA
-
-Route::get('/forcar-admin-secreto', function () {
-    $user = User::where('email', 'admin@burguernespera.com')->first();
-    
-    if ($user) {
-        $user->update(['role' => 'admin']);
-        return 'Sucesso! O utilizador agora é Administrador.';
-    }
-    
-    return 'Utilizador não encontrado na base de dados de produção.';
+        return 'Utilizador não encontrado na base de dados de produção.';
+    })->middleware('can:is-admin');
 });
-
-
-
-
-});
-
